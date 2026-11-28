@@ -65,11 +65,17 @@ The north star: everything a human personal trainer does for you, available at a
       and the GitHub runner wakes the server and runs the nudge pass; tested end to end against a sleeping server
 - [x] Workflow can't overlap itself and retries longer while the server wakes
 
-## Next (weeks 9+)
+## Week 9 (done): delete account
+- [x] Settings > Delete account: asks for your password, then erases the account and every row tied to it
+      (meals, logs, chats, notifications, check-ins, workouts, progress photos), in one transaction
+- [x] Wrong password returns 403 (not 401, which would sign you out) and deletes nothing
+- [x] A test fails if a new table with a user_id is ever added without being included in the delete
+- [x] 7 new tests (66 total), checked on SQLite and Postgres, plus a browser test of the whole flow
+
+## Next (weeks 10+)
 - [ ] Run it on my own phone for a week with a real API key and fix whatever annoys me
 - [ ] Password reset by email, and Sign in with Apple / Google
 - [ ] Keep the login throttle in the database so it survives restarts
-- [ ] Delete account (App Store requirement)
 - [ ] Better food data: USDA FoodData Central + Open Food Facts barcode scan
 - [ ] "Plan my day" mode: coach proposes breakfast/lunch/dinner in the morning, evening check-in compares plan vs actual
 - [ ] Weekly meal-prep plan + grocery list from home foods

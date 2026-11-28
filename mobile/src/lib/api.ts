@@ -88,7 +88,7 @@ export const api = {
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, body?: unknown) => request<T>('POST', p, body ?? {}),
   patch: <T>(p: string, body: unknown) => request<T>('PATCH', p, body),
-  del: <T>(p: string) => request<T>('DELETE', p),
+  del: <T>(p: string, body?: unknown) => request<T>('DELETE', p, body),
   upload: <T>(p: string, form: FormData) => request<T>('POST', p, undefined, form),
 };
 
@@ -125,4 +125,10 @@ export async function signup(body: Record<string, unknown>) {
   const r = await api.post<AuthResponse>('/auth/signup', body);
   await setToken(r.access_token);
   return r.user;
+}
+
+/** Permanently deletes the account and all its data on the server, then signs out on this device. */
+export async function deleteAccount(password: string) {
+  await api.del<{ deleted: boolean }>('/users/me', { password });
+  await setToken(null);
 }

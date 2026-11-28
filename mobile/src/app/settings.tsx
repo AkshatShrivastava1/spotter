@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { Button, Card, Chips, ErrorText, Field, Label, Screen } from '@/components/ui';
-import { api, getApiUrl, logout, setApiUrl } from '@/lib/api';
+import { api, deleteAccount, getApiUrl, logout, setApiUrl } from '@/lib/api';
 import { type } from '@/lib/theme';
 
 type Me = {
@@ -18,6 +18,10 @@ export default function Settings() {
   const [url, setUrl] = useState(getApiUrl());
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     api.get<Me>('/users/me').then((m) => { setMe(m); setFoods(m.home_foods.join(', ')); }).catch((e) => setError(e.message));
@@ -31,6 +35,19 @@ export default function Settings() {
       setMsg('Saved.');
     } catch (e: any) {
       setError(e.message);
+    }
+  }
+
+  async function confirmDelete() {
+    try {
+      setDeleteError(null);
+      setBusy(true);
+      await deleteAccount(password);
+      router.replace('/login');
+    } catch (e: any) {
+      setDeleteError(e.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -68,6 +85,24 @@ export default function Settings() {
       {msg && <Text style={type.small}>{msg}</Text>}
       <ErrorText error={error} />
       <Button title="Log out" variant="danger" onPress={async () => { await logout(); router.replace('/login'); }} />
+      <Card>
+        <Label>Delete account</Label>
+        {!deleting ? (
+          <Button title="Delete my account" variant="ghost" onPress={() => { setDeleting(true); setDeleteError(null); }} />
+        ) : (
+          <>
+            <Text style={type.small}>
+              This permanently erases your account, meals, workouts, check-ins and progress photos. It can't be undone.
+            </Text>
+            <Field label="Enter your password to confirm" value={password} onChangeText={setPassword}
+              secureTextEntry autoCapitalize="none" />
+            <ErrorText error={deleteError} />
+            <Button title="Permanently delete" variant="danger" loading={busy} disabled={!password || busy}
+              onPress={confirmDelete} />
+            <Button title="Cancel" variant="ghost" onPress={() => { setDeleting(false); setPassword(''); setDeleteError(null); }} />
+          </>
+        )}
+      </Card>
     </Screen>
   );
 }

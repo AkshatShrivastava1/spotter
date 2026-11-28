@@ -115,6 +115,10 @@ class PushTokenIn(BaseModel):
     token: str
 
 
+class DeleteAccountIn(BaseModel):
+    password: str
+
+
 class SetIn(BaseModel):
     reps: int = Field(ge=0, le=200)
     weight_kg: float = 0

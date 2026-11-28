@@ -1,14 +1,35 @@
-from fastapi import APIRouter, Depends
-from sqlmodel import Session
+import logging
+from pathlib import Path
 
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete
+from sqlmodel import Session, select
+
+from ..auth import verify_password
 from ..coach.training import create_plan
 from ..db import get_session
 from ..deps import current_user
-from ..models import User
-from ..schemas import ProfilePatch, PushTokenIn
+from ..models import (
+    CoachMessage,
+    DailyLog,
+    Meal,
+    Notification,
+    PhotoData,
+    ProgressPhoto,
+    User,
+    WeeklyCheckin,
+    WorkoutPlan,
+    WorkoutSession,
+)
+from ..schemas import DeleteAccountIn, ProfilePatch, PushTokenIn
 from ..targets import age_band, compute_targets, is_minor
 
 router = APIRouter(prefix="/users", tags=["users"])
+log = logging.getLogger(__name__)
+
+# Every table that holds a user's data. A new table with a user_id must be added here
+# (test_delete_account_covers_every_table fails until it is).
+USER_TABLES = (Meal, DailyLog, CoachMessage, Notification, WeeklyCheckin, WorkoutSession, WorkoutPlan, ProgressPhoto)
 
 
 def apply_targets(user: User) -> dict:
@@ -59,3 +80,32 @@ def push_token(body: PushTokenIn, user: User = Depends(current_user), session: S
     session.add(user)
     session.commit()
     return {"ok": True}
+
+
+def delete_user_data(session: Session, user: User) -> None:
+    """Erase the user and everything that belongs to them, in one transaction."""
+    photos = session.exec(select(ProgressPhoto).where(ProgressPhoto.user_id == user.id)).all()
+    for p in photos:
+        if p.path:  # photos saved to disk before they moved into the database
+            try:
+                Path(p.path).unlink(missing_ok=True)
+            except OSError:
+                log.warning("could not remove old photo file %s", p.path)
+    photo_ids = [p.id for p in photos]
+    if photo_ids:
+        session.exec(delete(PhotoData).where(PhotoData.photo_id.in_(photo_ids)))
+    for table in USER_TABLES:
+        session.exec(delete(table).where(table.user_id == user.id))
+    session.delete(user)
+    session.commit()
+
+
+@router.delete("/me")
+def delete_me(body: DeleteAccountIn, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    """Permanently delete the account and all its data (App Store guideline 5.1.1(v)).
+    Asks for the password again so a phone left unlocked can't wipe someone's history."""
+    if not verify_password(body.password, user.password_hash):
+        # 403, not 401: the app treats 401 as "logged out" and would sign the user out.
+        raise HTTPException(403, "That password isn't right.")
+    delete_user_data(session, user)
+    return {"deleted": True}
