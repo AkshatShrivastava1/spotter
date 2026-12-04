@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
-from ..auth import verify_password
+from ..auth import clear_failures, verify_password
 from ..coach.training import create_plan
 from ..db import get_session
 from ..deps import current_user
@@ -96,6 +96,8 @@ def delete_user_data(session: Session, user: User) -> None:
         session.exec(delete(PhotoData).where(PhotoData.photo_id.in_(photo_ids)))
     for table in USER_TABLES:
         session.exec(delete(table).where(table.user_id == user.id))
+    if user.email:
+        clear_failures(session, user.email, commit=False)  # same transaction as the rest
     session.delete(user)
     session.commit()
 

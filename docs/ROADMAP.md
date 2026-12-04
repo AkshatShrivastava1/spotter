@@ -72,10 +72,16 @@ The north star: everything a human personal trainer does for you, available at a
 - [x] A test fails if a new table with a user_id is ever added without being included in the delete
 - [x] 7 new tests (66 total), checked on SQLite and Postgres, plus a browser test of the whole flow
 
-## Next (weeks 10+)
+## Week 10 (done): login lockout that survives sleeps
+- [x] Failed logins are stored in a `loginattempt` table instead of server memory, so the 5-tries-per-15-minutes
+      lock survives restarts and the free server's sleeps (it was resetting many times a day)
+- [x] Stores a SHA-256 hash of the email, never the address itself; expired rows are cleaned up on each failure
+- [x] Deleting an account also clears its failed-login rows, in the same transaction
+- [x] 8 new tests (74 total), checked on SQLite and Postgres
+
+## Next (weeks 11+)
 - [ ] Run it on my own phone for a week with a real API key and fix whatever annoys me
 - [ ] Password reset by email, and Sign in with Apple / Google
-- [ ] Keep the login throttle in the database so it survives restarts
 - [ ] Better food data: USDA FoodData Central + Open Food Facts barcode scan
 - [ ] "Plan my day" mode: coach proposes breakfast/lunch/dinner in the morning, evening check-in compares plan vs actual
 - [ ] Weekly meal-prep plan + grocery list from home foods

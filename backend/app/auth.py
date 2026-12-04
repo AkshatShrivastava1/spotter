@@ -12,12 +12,14 @@ import hmac
 import logging
 import secrets
 import time
-from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from sqlalchemy import delete, func
+from sqlmodel import Session, select
 
 from .config import get_settings
+from .models import LoginAttempt
 
 log = logging.getLogger(__name__)
 
@@ -65,21 +67,33 @@ def user_id_from_token(token: str) -> int | None:
         return None
 
 
-# ---- brute-force protection: max 5 failed logins per email per 15 minutes (per server process) ----
-_WINDOW_S, _MAX_FAILS = 15 * 60, 5
-_fails: dict[str, deque[float]] = defaultdict(deque)
+# ---- brute-force protection: max 5 failed logins per email per 15 minutes ----
+# Kept in the database so every server process shares it and it survives restarts and sleeps.
+WINDOW_S, MAX_FAILS = 15 * 60, 5
 
 
-def too_many_attempts(email: str) -> bool:
-    q = _fails[email]
-    while q and time.monotonic() - q[0] > _WINDOW_S:
-        q.popleft()
-    return len(q) >= _MAX_FAILS
+def _email_key(email: str) -> str:
+    return hashlib.sha256(email.encode()).hexdigest()
 
 
-def record_failure(email: str) -> None:
-    _fails[email].append(time.monotonic())
+def too_many_attempts(session: Session, email: str, now: float | None = None) -> bool:
+    now = time.time() if now is None else now
+    recent = session.exec(
+        select(func.count()).select_from(LoginAttempt)
+        .where(LoginAttempt.email_hash == _email_key(email), LoginAttempt.at > now - WINDOW_S)
+    ).one()
+    return recent >= MAX_FAILS
 
 
-def clear_failures(email: str) -> None:
-    _fails.pop(email, None)
+def record_failure(session: Session, email: str, now: float | None = None) -> None:
+    now = time.time() if now is None else now
+    session.add(LoginAttempt(email_hash=_email_key(email), at=now))
+    # Housekeeping: anything older than the window no longer matters, for anyone.
+    session.exec(delete(LoginAttempt).where(LoginAttempt.at <= now - WINDOW_S))
+    session.commit()
+
+
+def clear_failures(session: Session, email: str, commit: bool = True) -> None:
+    session.exec(delete(LoginAttempt).where(LoginAttempt.email_hash == _email_key(email)))
+    if commit:
+        session.commit()

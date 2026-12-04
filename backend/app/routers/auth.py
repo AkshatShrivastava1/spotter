@@ -35,11 +35,11 @@ def signup(body: SignupIn, session: Session = Depends(get_session)):
 @router.post("/login")
 def login(body: LoginIn, session: Session = Depends(get_session)):
     email = _norm(body.email)
-    if too_many_attempts(email):
+    if too_many_attempts(session, email):
         raise HTTPException(429, "Too many attempts. Wait 15 minutes and try again.")
     user = session.exec(select(User).where(User.email == email)).first()
     if not user or not verify_password(body.password, user.password_hash):
-        record_failure(email)
+        record_failure(session, email)
         raise HTTPException(401, "Wrong email or password.")
-    clear_failures(email)
+    clear_failures(session, email)
     return {"access_token": create_token(user.id), "user": public_user(user)}

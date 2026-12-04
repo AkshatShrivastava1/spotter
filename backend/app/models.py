@@ -175,3 +175,15 @@ class WorkoutSession(SQLModel, table=True):
     exercises: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
     duration_min: int | None = None
     coach_feedback: str | None = None
+
+
+class LoginAttempt(SQLModel, table=True):
+    """A failed login, kept for 15 minutes to slow down password guessing.
+
+    Stored in the database, not in server memory, so the limit survives restarts and the free
+    server's sleeps. Keyed by a SHA-256 hash of the email, so addresses typed by people who
+    don't have an account are never stored."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    email_hash: str = Field(index=True)
+    at: float = Field(index=True)  # Unix time in seconds; plain numbers avoid time zone mix-ups
