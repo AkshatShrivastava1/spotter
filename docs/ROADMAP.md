@@ -79,7 +79,12 @@ The north star: everything a human personal trainer does for you, available at a
 - [x] Deleting an account also clears its failed-login rows, in the same transaction
 - [x] 8 new tests (74 total), checked on SQLite and Postgres
 
-## Next (weeks 11+)
+## Week 11 (done): logins don't leak which emails exist
+- [x] A login for an email with no account now runs the same slow password check (against a dummy hash) as a
+      wrong password for a real account. Measured: before, 8 ms vs 49 ms; after, about 50 ms for both
+- [x] 6 new tests (80 total) count the password-hash runs on every failure path
+
+## Next (weeks 12+)
 - [ ] Run it on my own phone for a week with a real API key and fix whatever annoys me
 - [ ] Password reset by email, and Sign in with Apple / Google
 - [ ] Better food data: USDA FoodData Central + Open Food Facts barcode scan

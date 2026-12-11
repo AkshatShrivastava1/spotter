@@ -54,6 +54,20 @@ def verify_password(password: str, stored: str | None) -> bool:
         return False
 
 
+# A real scrypt hash of a random password nobody knows. Logins for emails with no account are
+# checked against it, so they take as long as a wrong password for a real account: the response
+# time can't reveal which emails are registered.
+DUMMY_HASH = hash_password(secrets.token_urlsafe(24))
+
+
+def check_login(password: str, stored_hash: str | None) -> bool:
+    """Verify a login, always paying for exactly one scrypt run, account or not."""
+    if not stored_hash:
+        verify_password(password, DUMMY_HASH)
+        return False
+    return verify_password(password, stored_hash)
+
+
 def create_token(user_id: int) -> str:
     now = datetime.now(timezone.utc)
     payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(days=_TOKEN_DAYS)}

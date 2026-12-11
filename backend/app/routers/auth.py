@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from ..auth import clear_failures, create_token, hash_password, record_failure, too_many_attempts, verify_password
+from ..auth import check_login, clear_failures, create_token, hash_password, record_failure, too_many_attempts
 from ..coach.training import create_plan
 from ..db import get_session
 from ..models import User
@@ -38,7 +38,7 @@ def login(body: LoginIn, session: Session = Depends(get_session)):
     if too_many_attempts(session, email):
         raise HTTPException(429, "Too many attempts. Wait 15 minutes and try again.")
     user = session.exec(select(User).where(User.email == email)).first()
-    if not user or not verify_password(body.password, user.password_hash):
+    if not check_login(body.password, user.password_hash if user else None):
         record_failure(session, email)
         raise HTTPException(401, "Wrong email or password.")
     clear_failures(session, email)
