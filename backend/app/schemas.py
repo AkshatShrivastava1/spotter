@@ -119,6 +119,11 @@ class DeleteAccountIn(BaseModel):
     password: str
 
 
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class SetIn(BaseModel):
     reps: int = Field(ge=0, le=200)
     weight_kg: float = 0

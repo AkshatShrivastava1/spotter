@@ -22,6 +22,9 @@ class User(SQLModel, table=True):
     # Login. Nullable only so databases from before accounts existed can still be upgraded.
     email: str | None = Field(default=None, index=True, unique=True)
     password_hash: str | None = None
+    # Bumped on password change. Tokens carry the version they were issued with, so bumping it
+    # signs out every other device at once.
+    token_version: int = Field(default=0, sa_column_kwargs={"default": 0})
     timezone: str = "America/New_York"
     units: str = "imperial"  # imperial (lb) | metric (kg): display only, storage is always kg
 

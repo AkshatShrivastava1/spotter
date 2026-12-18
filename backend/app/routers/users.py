@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
-from ..auth import clear_failures, verify_password
+from ..auth import clear_failures, create_token, hash_password, record_failure, too_many_attempts, verify_password
 from ..coach.training import create_plan
 from ..db import get_session
 from ..deps import current_user
@@ -21,7 +21,7 @@ from ..models import (
     WorkoutPlan,
     WorkoutSession,
 )
-from ..schemas import DeleteAccountIn, ProfilePatch, PushTokenIn
+from ..schemas import ChangePasswordIn, DeleteAccountIn, ProfilePatch, PushTokenIn
 from ..targets import age_band, compute_targets, is_minor
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -43,7 +43,7 @@ def apply_targets(user: User) -> dict:
 
 def public_user(user: User) -> dict:
     """What the app is allowed to see about a user. Never includes the password hash."""
-    return {**user.model_dump(exclude={"password_hash"}), "age_band": age_band(user.age)}
+    return {**user.model_dump(exclude={"password_hash", "token_version"}), "age_band": age_band(user.age)}
 
 
 @router.get("/me")
@@ -111,3 +111,24 @@ def delete_me(body: DeleteAccountIn, user: User = Depends(current_user), session
         raise HTTPException(403, "That password isn't right.")
     delete_user_data(session, user)
     return {"deleted": True}
+
+
+@router.post("/me/password")
+def change_password(body: ChangePasswordIn, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    """Change the password and sign out every other device. Returns a fresh token for this one."""
+    email = user.email or f"user:{user.id}"
+    # Same 5-tries-per-15-minutes limit as login, so a stolen session can't be used to guess the password.
+    if too_many_attempts(session, email):
+        raise HTTPException(429, "Too many attempts. Wait 15 minutes and try again.")
+    if not verify_password(body.current_password, user.password_hash):
+        record_failure(session, email)
+        # 403, not 401: the app treats 401 as "logged out" and would sign the user out.
+        raise HTTPException(403, "Your current password isn't right.")
+    if body.new_password == body.current_password:
+        raise HTTPException(422, "Pick a new password that's different from the current one.")
+    user.password_hash = hash_password(body.new_password)
+    user.token_version += 1  # every token issued before now stops working
+    session.add(user)
+    clear_failures(session, email, commit=False)
+    session.commit()
+    return {"access_token": create_token(user.id, user.token_version)}

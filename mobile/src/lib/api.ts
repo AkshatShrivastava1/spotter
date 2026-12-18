@@ -132,3 +132,10 @@ export async function deleteAccount(password: string) {
   await api.del<{ deleted: boolean }>('/users/me', { password });
   await setToken(null);
 }
+
+/** Changes the password. The server signs out every other device and hands this one a fresh token. */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const r = await api.post<{ access_token: string }>('/users/me/password',
+    { current_password: currentPassword, new_password: newPassword });
+  await setToken(r.access_token);
+}

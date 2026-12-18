@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { Button, Card, Chips, ErrorText, Field, Label, Screen } from '@/components/ui';
-import { api, deleteAccount, getApiUrl, logout, setApiUrl } from '@/lib/api';
+import { api, changePassword, deleteAccount, getApiUrl, logout, setApiUrl } from '@/lib/api';
 import { type } from '@/lib/theme';
 
 type Me = {
@@ -22,6 +22,12 @@ export default function Settings() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
 
   useEffect(() => {
     api.get<Me>('/users/me').then((m) => { setMe(m); setFoods(m.home_foods.join(', ')); }).catch((e) => setError(e.message));
@@ -35,6 +41,24 @@ export default function Settings() {
       setMsg('Saved.');
     } catch (e: any) {
       setError(e.message);
+    }
+  }
+
+  function closePasswordForm() {
+    setChanging(false); setCurrentPw(''); setNewPw(''); setPwError(null);
+  }
+
+  async function confirmPasswordChange() {
+    try {
+      setPwError(null);
+      setPwBusy(true);
+      await changePassword(currentPw, newPw);
+      closePasswordForm();
+      setPwMsg('Password changed. Other devices have been signed out.');
+    } catch (e: any) {
+      setPwError(e.message);
+    } finally {
+      setPwBusy(false);
     }
   }
 
@@ -84,6 +108,24 @@ export default function Settings() {
       )}
       {msg && <Text style={type.small}>{msg}</Text>}
       <ErrorText error={error} />
+      {me?.email ? <Card>
+        <Label>Password</Label>
+        {!changing ? (
+          <Button title="Change password" variant="ghost" onPress={() => { setChanging(true); setPwMsg(null); }} />
+        ) : (
+          <>
+            <Field label="Current password" value={currentPw} onChangeText={setCurrentPw}
+              secureTextEntry autoCapitalize="none" />
+            <Field label="New password (at least 8 characters)" value={newPw} onChangeText={setNewPw}
+              secureTextEntry autoCapitalize="none" />
+            <ErrorText error={pwError} />
+            <Button title="Save new password" loading={pwBusy} disabled={!currentPw || newPw.length < 8 || pwBusy}
+              onPress={confirmPasswordChange} />
+            <Button title="Cancel" variant="ghost" onPress={closePasswordForm} />
+          </>
+        )}
+        {pwMsg && <Text style={type.small}>{pwMsg}</Text>}
+      </Card> : null}
       <Button title="Log out" variant="danger" onPress={async () => { await logout(); router.replace('/login'); }} />
       <Card>
         <Label>Delete account</Label>

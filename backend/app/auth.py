@@ -68,17 +68,24 @@ def check_login(password: str, stored_hash: str | None) -> bool:
     return verify_password(password, stored_hash)
 
 
-def create_token(user_id: int) -> str:
+def create_token(user_id: int, version: int = 0) -> str:
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(days=_TOKEN_DAYS)}
+    payload = {"sub": str(user_id), "ver": version, "iat": now, "exp": now + timedelta(days=_TOKEN_DAYS)}
     return jwt.encode(payload, _secret(), algorithm="HS256")
 
 
-def user_id_from_token(token: str) -> int | None:
+def token_claims(token: str) -> tuple[int, int] | None:
+    """(user id, token version) from a valid token. Tokens from before versions existed count as version 0."""
     try:
-        return int(jwt.decode(token, _secret(), algorithms=["HS256"])["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        claims = jwt.decode(token, _secret(), algorithms=["HS256"])
+        return int(claims["sub"]), int(claims.get("ver", 0))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
+
+
+def user_id_from_token(token: str) -> int | None:
+    claims = token_claims(token)
+    return claims[0] if claims else None
 
 
 # ---- brute-force protection: max 5 failed logins per email per 15 minutes ----

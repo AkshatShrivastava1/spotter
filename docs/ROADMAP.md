@@ -84,9 +84,18 @@ The north star: everything a human personal trainer does for you, available at a
       wrong password for a real account. Measured: before, 8 ms vs 49 ms; after, about 50 ms for both
 - [x] 6 new tests (80 total) count the password-hash runs on every failure path
 
-## Next (weeks 12+)
+## Week 12 (done): change password
+- [x] Settings has a "Change password" card: current password + new one (at least 8 characters)
+- [x] Changing it signs out every other device. Each token now carries a version number that must
+      match the user's; changing the password bumps it. The phone that made the change gets a fresh token
+- [x] Wrong current password returns 403 (not 401, which would log the app out) and counts toward the
+      same 5-tries lockout as login, so a stolen session can't be used to guess the password
+- [x] Old tokens (no version in them) count as version 0, so the deploy logs nobody out
+- [x] 9 new tests (89 total)
+
+## Next (weeks 13+)
 - [ ] Run it on my own phone for a week with a real API key and fix whatever annoys me
-- [ ] Password reset by email, and Sign in with Apple / Google
+- [ ] Password reset by email (needs an email service), and Sign in with Apple / Google
 - [ ] Better food data: USDA FoodData Central + Open Food Facts barcode scan
 - [ ] "Plan my day" mode: coach proposes breakfast/lunch/dinner in the morning, evening check-in compares plan vs actual
 - [ ] Weekly meal-prep plan + grocery list from home foods
