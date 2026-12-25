@@ -132,3 +132,12 @@ def change_password(body: ChangePasswordIn, user: User = Depends(current_user), 
     clear_failures(session, email, commit=False)
     session.commit()
     return {"access_token": create_token(user.id, user.token_version)}
+
+
+@router.post("/me/logout-all")
+def logout_everywhere(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    """Sign out every device, this one included, by making every token issued so far stop working."""
+    user.token_version += 1
+    session.add(user)
+    session.commit()
+    return {"ok": True}

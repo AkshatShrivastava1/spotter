@@ -139,3 +139,9 @@ export async function changePassword(currentPassword: string, newPassword: strin
     { current_password: currentPassword, new_password: newPassword });
   await setToken(r.access_token);
 }
+
+/** Signs out every device, including this one. */
+export async function logoutEverywhere() {
+  await api.post<{ ok: boolean }>('/users/me/logout-all');
+  await setToken(null);
+}

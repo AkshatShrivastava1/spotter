@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { Button, Card, Chips, ErrorText, Field, Label, Screen } from '@/components/ui';
-import { api, changePassword, deleteAccount, getApiUrl, logout, setApiUrl } from '@/lib/api';
+import { api, changePassword, deleteAccount, getApiUrl, logout, logoutEverywhere, setApiUrl } from '@/lib/api';
 import { type } from '@/lib/theme';
 
 type Me = {
@@ -127,6 +127,9 @@ export default function Settings() {
         {pwMsg && <Text style={type.small}>{pwMsg}</Text>}
       </Card> : null}
       <Button title="Log out" variant="danger" onPress={async () => { await logout(); router.replace('/login'); }} />
+      {me?.email ? <Button title="Log out of all devices" variant="ghost" onPress={async () => {
+        try { setError(null); await logoutEverywhere(); router.replace('/login'); } catch (e: any) { setError(e.message); }
+      }} /> : null}
       <Card>
         <Label>Delete account</Label>
         {!deleting ? (

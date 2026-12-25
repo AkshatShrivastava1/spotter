@@ -93,7 +93,12 @@ The north star: everything a human personal trainer does for you, available at a
 - [x] Old tokens (no version in them) count as version 0, so the deploy logs nobody out
 - [x] 9 new tests (89 total)
 
-## Next (weeks 13+)
+## Week 13 (done): log out of all devices
+- [x] Settings has a "Log out of all devices" button (email accounts). It bumps the user's token version,
+      so every token issued so far stops working, this phone's included
+- [x] 4 new tests (93 total)
+
+## Next (weeks 14+)
 - [ ] Run it on my own phone for a week with a real API key and fix whatever annoys me
 - [ ] Password reset by email (needs an email service), and Sign in with Apple / Google
 - [ ] Better food data: USDA FoodData Central + Open Food Facts barcode scan
